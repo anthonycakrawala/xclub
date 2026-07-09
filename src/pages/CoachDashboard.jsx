@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Eye, FilePlus2, MessageSquareText, Search } from 'lucide-react';
+import { Eye, FilePlus2, MessageSquareText, PlayCircle, Search, Trash2 } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell.jsx';
 import { Badge, StatusBadge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -9,7 +9,7 @@ import { Field, Input, Select, Textarea } from '../components/ui/Field.jsx';
 import { StatCard } from '../components/ui/StatCard.jsx';
 import { formatDate, formatDateTime } from '../lib/date.js';
 import { formatFileSize } from '../lib/file.js';
-import { buildWorkItems, createAssignment, getDatabase, pathwayById, reviewSubmission, statusCopy } from '../lib/store.js';
+import { buildWorkItems, createAssignment, createLearningModule, deleteLearningModule, getDatabase, pathwayById, reviewSubmission, statusCopy } from '../lib/store.js';
 
 export function CoachDashboard({ user, refresh }) {
   const [db, setDb] = useState(() => getDatabase());
@@ -57,6 +57,31 @@ export function CoachDashboard({ user, refresh }) {
     refresh();
   }
 
+  async function handleCreateModule(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const updated = await createLearningModule({
+      pathwayId: form.get('pathwayId'),
+      title: form.get('title'),
+      description: form.get('description'),
+      durationMinutes: form.get('durationMinutes'),
+      videoUrl: form.get('videoUrl'),
+      trainerNotes: form.get('trainerNotes'),
+      challengePrompt: form.get('challengePrompt'),
+      createdBy: user.id
+    });
+    setDb(updated);
+    event.currentTarget.reset();
+    refresh();
+  }
+
+  async function handleDeleteModule(moduleId) {
+    if (!window.confirm('Hapus learning module ini?')) return;
+    const updated = await deleteLearningModule(moduleId);
+    setDb(updated);
+    refresh();
+  }
+
   function openReview(item) {
     setReviewItem(item);
     setFeedback(item.submission?.feedback || '');
@@ -85,6 +110,7 @@ export function CoachDashboard({ user, refresh }) {
       user={user}
       title="Pelatih XPathway"
       description="Buat tugas per ekskul, pantau status semua murid, dan review submission karya."
+      navigation={[["#overview", "Overview"], ["#modules", "Learning Modules"], ["#status", "Student Status"]]}
     >
       <section className="dashboard-grid" id="overview">
         <StatCard label="Assignment aktif" value={assignments.length} helper="Dibuat pelatih" tone="cyan" />
@@ -130,6 +156,37 @@ export function CoachDashboard({ user, refresh }) {
           </div>
         </Card>
       </section>
+
+      <Card id="modules">
+        <CardHeader eyebrow="Digital curriculum" title="Learning modules & project challenge" description="Publikasikan video, trainer notes, dan challenge praktis ke siswa pada ekskul yang kamu tangani." />
+        <section className="two-column-layout module-authoring-layout">
+          <form className="stack-form" onSubmit={handleCreateModule}>
+            <Field label="Ekskul / XPathway">
+              <Select name="pathwayId" required defaultValue="">
+                <option value="" disabled>Pilih ekskul</option>
+                {coachPathways.map((pathway) => <option key={pathway.id} value={pathway.id}>{pathway.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Judul module"><Input name="title" required /></Field>
+            <Field label="Deskripsi"><Textarea name="description" rows="3" required /></Field>
+            <div className="form-row">
+              <Field label="Durasi (menit)"><Input name="durationMinutes" type="number" min="1" defaultValue="20" /></Field>
+              <Field label="Video URL"><Input name="videoUrl" type="url" placeholder="https://youtube.com/..." /></Field>
+            </div>
+            <Field label="Trainer notes"><Textarea name="trainerNotes" rows="4" required /></Field>
+            <Field label="Project challenge"><Textarea name="challengePrompt" rows="4" required /></Field>
+            <Button type="submit"><PlayCircle size={16} /> Publikasikan Module</Button>
+          </form>
+          <div className="coach-module-list">
+            {db.learningModules.filter((module) => user.pathwayIds.includes(module.pathwayId)).map((module) => (
+              <article key={module.id}>
+                <div><Badge tone="info">{pathwayById(db, module.pathwayId)?.shortName}</Badge><h3>{module.title}</h3><p>{module.durationMinutes} menit • {module.published ? 'Published' : 'Draft'}</p></div>
+                <Button variant="ghost" size="sm" onClick={() => handleDeleteModule(module.id)}><Trash2 size={14} /> Hapus</Button>
+              </article>
+            ))}
+          </div>
+        </section>
+      </Card>
 
       <Card id="status">
         <CardHeader eyebrow="Monitoring" title="Dashboard status pekerjaan semua murid" description="Filter berdasarkan ekskul, status, atau nama siswa." />

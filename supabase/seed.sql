@@ -30,6 +30,20 @@ begin
     school = excluded.school,
     title = excluded.title;
 
+  update public.profiles set
+    portfolio_headline = 'Student Researcher & Technology Explorer',
+    portfolio_bio = 'Saya senang mengubah masalah di sekitar sekolah menjadi project riset dan solusi teknologi sederhana.',
+    portfolio_skills = array['Research', 'Critical Thinking', 'UI Prototyping'],
+    portfolio_goal = 'Membangun portfolio teknologi dan riset untuk persiapan kuliah.'
+  where id = zaki_id;
+
+  update public.profiles set
+    portfolio_headline = 'Digital Storyteller & Young Entrepreneur',
+    portfolio_bio = 'Saya mengembangkan kemampuan komunikasi, storytelling, dan kewirausahaan melalui project nyata.',
+    portfolio_skills = array['Copywriting', 'Public Speaking', 'Business Model Canvas'],
+    portfolio_goal = 'Mempersiapkan portfolio untuk program komunikasi dan bisnis.'
+  where id = anthony_id;
+
   delete from public.profile_pathways
   where profile_id in (zaki_id, anthony_id, coach_id);
 
@@ -63,6 +77,35 @@ begin
     max_score = excluded.max_score,
     attachment_name = excluded.attachment_name,
     created_by = excluded.created_by;
+
+  insert into public.learning_modules (
+    id, pathway_id, title, description, module_order, duration_minutes, video_url, trainer_notes, challenge_prompt, published, created_by
+  ) values
+    ('40000000-0000-4000-8000-000000000001', 'technology', 'Design Thinking untuk Mini App', 'Pelajari cara memahami masalah pengguna sebelum menentukan fitur aplikasi.', 1, 25, 'https://www.youtube.com/results?search_query=design+thinking+for+students', 'Mulai dari observasi. Hindari langsung memilih teknologi sebelum masalah pengguna jelas.', 'Wawancarai dua siswa dan buat problem statement serta tiga ide solusi.', true, coach_id),
+    ('40000000-0000-4000-8000-000000000002', 'technology', 'Prototype dan User Flow', 'Ubah ide solusi menjadi alur pengguna dan prototype sederhana.', 2, 35, 'https://www.youtube.com/results?search_query=figma+prototype+beginner', 'Prototype tidak harus indah. Prioritaskan alur yang dapat diuji oleh pengguna.', 'Buat user flow lima langkah dan prototype tiga layar.', true, coach_id),
+    ('40000000-0000-4000-8000-000000000003', 'research', 'Merumuskan Pertanyaan Riset', 'Belajar membedakan topik, masalah, dan pertanyaan penelitian.', 1, 30, 'https://www.youtube.com/results?search_query=research+question+for+students', 'Pertanyaan riset yang baik harus spesifik, dapat dijawab, dan relevan dengan konteks sekolah.', 'Ubah satu masalah sekolah menjadi tiga alternatif pertanyaan riset.', true, coach_id),
+    ('40000000-0000-4000-8000-000000000004', 'media', 'Digital Storytelling', 'Susun cerita digital dengan pembuka, konflik, bukti, dan penutup yang kuat.', 1, 28, 'https://www.youtube.com/results?search_query=digital+storytelling+students', 'Gunakan satu pesan utama dan bukti konkret. Hindari memasukkan terlalu banyak ide.', 'Buat outline artikel enam bagian tentang dampak satu kegiatan ekskul.', true, coach_id),
+    ('40000000-0000-4000-8000-000000000005', 'entrepreneur', 'Value Proposition', 'Kenali pelanggan, masalah utama, dan alasan mereka memilih solusi kamu.', 1, 32, 'https://www.youtube.com/results?search_query=value+proposition+canvas+beginner', 'Validasi asumsi dengan calon pengguna sebelum menyusun Business Model Canvas lengkap.', 'Wawancarai tiga calon pelanggan dan rangkum pain, gain, serta jobs mereka.', true, coach_id)
+  on conflict (id) do update set
+    title = excluded.title,
+    description = excluded.description,
+    module_order = excluded.module_order,
+    duration_minutes = excluded.duration_minutes,
+    video_url = excluded.video_url,
+    trainer_notes = excluded.trainer_notes,
+    challenge_prompt = excluded.challenge_prompt,
+    published = excluded.published,
+    created_by = excluded.created_by;
+
+  insert into public.module_progress (module_id, student_id, status, completed_at) values
+    ('40000000-0000-4000-8000-000000000001', zaki_id, 'completed', now() - interval '5 days'),
+    ('40000000-0000-4000-8000-000000000003', zaki_id, 'in_progress', null),
+    ('40000000-0000-4000-8000-000000000004', anthony_id, 'completed', now() - interval '3 days'),
+    ('40000000-0000-4000-8000-000000000005', anthony_id, 'in_progress', null)
+  on conflict (module_id, student_id) do update set
+    status = excluded.status,
+    completed_at = excluded.completed_at,
+    updated_at = now();
 
   insert into public.submissions (
     id, assignment_id, student_id, submitted_at, status, note, link, feedback, score, reviewed_by, reviewed_at

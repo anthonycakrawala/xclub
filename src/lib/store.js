@@ -5,7 +5,9 @@ const emptyDatabase = () => ({
   pathways: [],
   assignments: [],
   submissions: [],
-  counselorNotes: []
+  counselorNotes: [],
+  learningModules: [],
+  moduleProgress: []
 });
 
 let database = emptyDatabase();
@@ -14,6 +16,15 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const requireData = ({ data, error }) => {
   if (error) throw error;
   return data || [];
+};
+
+const optionalData = ({ data, error }, featureName) => {
+  if (!error) return data || [];
+  if (error.code === 'PGRST205') {
+    console.warn(`${featureName} is unavailable until the latest Supabase migration is applied.`);
+    return [];
+  }
+  throw error;
 };
 
 function mapProfile(profile, memberships, parentLinks) {
@@ -25,6 +36,10 @@ function mapProfile(profile, memberships, parentLinks) {
     className: profile.class_name || '',
     school: profile.school || '',
     title: profile.title || '',
+    portfolioHeadline: profile.portfolio_headline || '',
+    portfolioBio: profile.portfolio_bio || '',
+    portfolioSkills: profile.portfolio_skills || [],
+    portfolioGoal: profile.portfolio_goal || '',
     pathwayIds: memberships.filter((item) => item.profile_id === profile.id).map((item) => item.pathway_id),
     childIds: parentLinks.filter((item) => item.parent_id === profile.id).map((item) => item.student_id)
   };
@@ -67,14 +82,16 @@ function mapSubmission(submission) {
 }
 
 export async function loadDatabase() {
-  const [profiles, pathways, memberships, parentLinks, assignments, submissions, notes] = await Promise.all([
+  const [profiles, pathways, memberships, parentLinks, assignments, submissions, notes, modules, progress] = await Promise.all([
     supabase.from('profiles').select('*').order('name'),
     supabase.from('pathways').select('*').order('name'),
     supabase.from('profile_pathways').select('*'),
     supabase.from('parent_students').select('*'),
     supabase.from('assignments').select('*').order('due_date'),
     supabase.from('submissions').select('*').order('submitted_at', { ascending: false }),
-    supabase.from('counselor_notes').select('*').order('created_at', { ascending: false })
+    supabase.from('counselor_notes').select('*').order('created_at', { ascending: false }),
+    supabase.from('learning_modules').select('*').order('module_order'),
+    supabase.from('module_progress').select('*')
   ]);
 
   const profileRows = requireData(profiles);
@@ -107,6 +124,24 @@ export async function loadDatabase() {
       createdBy: note.created_by,
       createdAt: note.created_at,
       text: note.text
+    })),
+    learningModules: optionalData(modules, 'Learning modules').map((module) => ({
+      id: module.id,
+      pathwayId: module.pathway_id,
+      title: module.title,
+      description: module.description,
+      order: module.module_order,
+      durationMinutes: module.duration_minutes,
+      videoUrl: module.video_url || '',
+      trainerNotes: module.trainer_notes || '',
+      challengePrompt: module.challenge_prompt || '',
+      published: module.published
+    })),
+    moduleProgress: optionalData(progress, 'Module progress').map((item) => ({
+      moduleId: item.module_id,
+      studentId: item.student_id,
+      status: item.status,
+      completedAt: item.completed_at
     }))
   };
 
@@ -253,6 +288,30 @@ export async function createAssignment({ pathwayId, title, description, dueDate,
   return loadDatabase();
 }
 
+export async function createLearningModule({ pathwayId, title, description, durationMinutes, videoUrl, trainerNotes, challengePrompt, createdBy }) {
+  const existing = database.learningModules.filter((module) => module.pathwayId === pathwayId);
+  const { error } = await supabase.from('learning_modules').insert({
+    pathway_id: pathwayId,
+    title,
+    description,
+    module_order: existing.length + 1,
+    duration_minutes: Number(durationMinutes) || 20,
+    video_url: videoUrl || null,
+    trainer_notes: trainerNotes,
+    challenge_prompt: challengePrompt,
+    published: true,
+    created_by: createdBy
+  });
+  if (error) throw error;
+  return loadDatabase();
+}
+
+export async function deleteLearningModule(moduleId) {
+  const { error } = await supabase.from('learning_modules').delete().eq('id', moduleId);
+  if (error) throw error;
+  return loadDatabase();
+}
+
 export async function reviewSubmission({ assignmentId, studentId, feedback, score, status }) {
   const { error } = await supabase.rpc('review_work', {
     p_assignment_id: assignmentId,
@@ -299,6 +358,38 @@ export async function deleteManagedUser(userId) {
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
   return loadDatabase();
+}
+
+export async function updateModuleProgress(moduleId, studentId, status) {
+  const { error } = await supabase.from('module_progress').upsert({
+    module_id: moduleId,
+    student_id: studentId,
+    status,
+    completed_at: status === 'completed' ? new Date().toISOString() : null,
+    updated_at: new Date().toISOString()
+  });
+  if (error) throw error;
+  return loadDatabase();
+}
+
+export async function savePortfolioProfile({ headline, bio, skills, goal }) {
+  const { error } = await supabase.rpc('save_portfolio_profile', {
+    p_headline: headline,
+    p_bio: bio,
+    p_skills: skills,
+    p_goal: goal
+  });
+  if (error) throw error;
+  return loadDatabase();
+}
+
+export async function askAiTutor(message, history = []) {
+  const { data, error } = await supabase.functions.invoke('ai-tutor', {
+    body: { message, history }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data.answer;
 }
 
 export function exportWorkItemsCsv(items) {

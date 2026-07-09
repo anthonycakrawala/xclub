@@ -11,17 +11,21 @@ const roleLabel = {
   parent: 'Orang Tua'
 };
 
-export function AppShell({ user, title, description, children }) {
-  const navigation = user.role === 'admin'
+export function AppShell({ user, title, description, children, navigation: customNavigation }) {
+  const navigation = customNavigation || (user.role === 'admin'
     ? [['#overview', 'Overview'], ['#accounts', 'Tambah Akun'], ['#users', 'Semua Pengguna']]
-    : [['#overview', 'Overview'], ['#assignments', 'Assignments'], ['#portfolio', 'Portfolio'], ['#status', 'Status']];
+    : [['#overview', 'Overview'], ['#assignments', 'Assignments'], ['#portfolio', 'Portfolio'], ['#status', 'Status']]);
+  const currentPath = window.location.pathname;
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <Logo />
         <nav className="sidebar-nav">
-          {navigation.map(([href, label], index) => <a key={href} href={href} className={index === 0 ? 'active' : ''}>{label}</a>)}
+          {navigation.map(([href, label], index) => {
+            const active = href.startsWith('/') ? currentPath === href : index === 0;
+            return <a key={href} href={href} className={active ? 'active' : ''}>{label}</a>;
+          })}
         </nav>
         <div className="sidebar-card">
           <span className="eyebrow"><span />Akun aktif</span>

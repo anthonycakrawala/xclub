@@ -11,6 +11,7 @@ import { ProgressBar } from '../components/ui/ProgressBar.jsx';
 import { StatCard } from '../components/ui/StatCard.jsx';
 import { formatDate } from '../lib/date.js';
 import { formatFileSize } from '../lib/file.js';
+import { studentNavigation } from '../lib/navigation.js';
 import { assignmentsForStudent, getDatabase, getStudentSummary, getSubmission, pathwayById, upsertSubmission } from '../lib/store.js';
 
 export function StudentDashboard({ user, refresh }) {
@@ -76,6 +77,7 @@ export function StudentDashboard({ user, refresh }) {
       user={user}
       title="Ruang Belajar Ekskul"
       description="Lihat tugas dari XPathway yang kamu ikuti, submit karya, dan pantau feedback dari pelatih."
+      navigation={studentNavigation}
     >
       <section className="dashboard-grid" id="overview">
         <StatCard label="Total tugas" value={summary.total} helper="Dari semua ekskul" tone="cyan" />

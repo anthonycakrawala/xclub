@@ -16,14 +16,15 @@ Isi `.env.local` dengan Project URL dan publishable/anon key dari **Supabase →
 
 1. Buka **SQL Editor** pada project Supabase.
 2. Jalankan seluruh isi `supabase/migrations/202607070001_initial_lms.sql`.
-3. Deploy Edge Function:
+3. Jalankan seluruh isi `supabase/migrations/202607070002_learning_portfolio.sql`.
+4. Deploy Edge Function:
 
 ```bash
 supabase functions deploy admin-users
 ```
 
-4. Di **Authentication → Users**, buat satu user pertama secara manual.
-5. Kembali ke SQL Editor dan jadikan user tersebut sebagai admin:
+5. Di **Authentication → Users**, buat satu user pertama secara manual.
+6. Kembali ke SQL Editor dan jadikan user tersebut sebagai admin:
 
 Use any name you want displayed inside the LMS. This query also creates the profile if the Auth user was added before the migration:
 
